@@ -41,10 +41,9 @@ jobs:
 
       - name: Run tests and SonarQube Quality Gate
         env:
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+         
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
-          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+         
         run: |
           if [ -z "$SONAR_HOST_URL" ] || [ -z "$SONAR_TOKEN" ] || [ -z "$SONAR_PROJECT_KEY" ]; then
             echo "SonarQube secrets/variables are missing."
