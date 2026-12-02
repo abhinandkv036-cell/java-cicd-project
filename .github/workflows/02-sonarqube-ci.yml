@@ -1,0 +1,67 @@
+name: 02 - SonarQube Analysis
+
+on:
+  workflow_run:
+    workflows:
+      - "01 - Java Build and Unit Tests"
+    types:
+      - completed
+    branches:
+      - main
+      - develop
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  sonarqube:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.repository.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout the exact commit from Pipeline 1
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Verify required files
+        run: |
+          test -f pom.xml
+          test -f src/main/java/com/example/App.java
+          test -f src/test/java/com/example/AppTest.java
+
+      - name: Run tests and SonarQube Quality Gate
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+        run: |
+          if [ -z "$SONAR_HOST_URL" ] || [ -z "$SONAR_TOKEN" ] || [ -z "$SONAR_PROJECT_KEY" ]; then
+            echo "SonarQube secrets/variables are missing."
+            exit 1
+          fi
+
+          mvn --batch-mode clean verify \
+            org.sonarsource.scanner.maven:sonar-maven-plugin:5.0.0.4389:sonar \
+            -Dsonar.host.url="$SONAR_HOST_URL" \
+            -Dsonar.token="$SONAR_TOKEN" \
+            -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
+            -Dsonar.qualitygate.wait=true
+
+      - name: Upload JAR for Pipeline 3
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-app-jar
+          path: target/java-cicd-app-1.0.0.jar
+          if-no-files-found: error
+          retention-days: 7
