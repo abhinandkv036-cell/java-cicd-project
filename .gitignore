@@ -1,5 +1,6 @@
 @'
 target/
+actions-runner/
 *.class
 *.log
 .idea/

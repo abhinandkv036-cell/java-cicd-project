@@ -1,0 +1,53 @@
+name: 03 - Deployment CD
+
+on:
+  workflow_run:
+    workflows: ["02 - SonarQube Analysis"]
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+
+  deploy:
+    name: Deploy to EC2
+
+    if: github.event.workflow_run.conclusion == 'success'
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Download Java Application
+        uses: actions/download-artifact@v4
+        with:
+          name: java-app-jar
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Check JAR file
+        run: ls -lh
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/ec2_key
+          chmod 600 ~/.ssh/ec2_key
+          ssh-keyscan -H ${{ secrets.EC2_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Copy JAR to EC2
+        run: |
+          scp -i ~/.ssh/ec2_key java-cicd-app-1.0.0.jar \
+          ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }}:/tmp/app.jar
+
+      - name: Deploy Application
+        run: |
+          ssh -i ~/.ssh/ec2_key \
+          ${{ secrets.EC2_USERNAME }}@${{ secrets.EC2_HOST }} \
+          "sudo install -o ec2-user -g ec2-user -m 644 /tmp/app.jar /opt/java-app/app.jar && sudo systemctl restart java-app"
